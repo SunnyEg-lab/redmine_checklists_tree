@@ -20,5 +20,6 @@ require File.dirname(__FILE__) + '/redmine_checklists_tree/patches/application_h
 require File.dirname(__FILE__) + '/redmine_checklists_tree/patches/issue_patch'
 require File.dirname(__FILE__) + '/redmine_checklists_tree/patches/issues_controller_patch'
 require File.dirname(__FILE__) + '/redmine_checklists_tree/patches/issues_helper_patch'
+require File.dirname(__FILE__) + '/redmine_checklists_tree/patches/settings_controller_patch'
 require File.dirname(__FILE__) + '/redmine_checklists_tree/hooks/views_issues_hook'
 require File.dirname(__FILE__) + '/redmine_checklists_tree/hooks/views_layouts_hook'

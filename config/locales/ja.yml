@@ -21,3 +21,5 @@ ja:
   label_checklist_tree_dnd_cancel:      'キャンセル'
   label_checklist_tree_dnd_col_parent:  '親 / 単独'
   label_checklist_tree_dnd_col_child:   '子'
+  error_checklists_tree_save_log_required_for_notify: メールを送る機能を使用する場合は履歴を残す設定がONでなければいけません
+  error_checklists_tree_notify_blocks_save_log_off:   メールを送る機能を使用する場合は本機能をOFFにできません

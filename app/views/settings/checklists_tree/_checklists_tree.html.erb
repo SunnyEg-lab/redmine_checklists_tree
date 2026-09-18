@@ -1,13 +1,13 @@
 <p>
   <label><%= l(:label_checklists_tree_save_log) %></label>
   <%= hidden_field_tag 'settings[save_log]', 0, id: nil %>
-  <%= check_box_tag 'settings[save_log]', 1, @settings['save_log'].to_i > 0 %>
+  <%= check_box_tag 'settings[save_log]', 1, @settings['save_log'].to_i > 0, id: 'clt_settings_save_log' %>
 </p>
 
 <p>
   <label><%= l(:label_checklists_tree_notify) %></label>
   <%= hidden_field_tag 'settings[notify]', 0, id: nil %>
-  <%= check_box_tag 'settings[notify]', 1, @settings['notify'].to_i > 0 %>
+  <%= check_box_tag 'settings[notify]', 1, @settings['notify'].to_i > 0, id: 'clt_settings_notify' %>
 </p>
 
 <p>
@@ -15,3 +15,25 @@
   <%= hidden_field_tag 'settings[block_issue_closing]', 0, id: nil %>
   <%= check_box_tag 'settings[block_issue_closing]', 1, @settings['block_issue_closing'].to_i > 0 %>
 </p>
+
+<script>
+(function () {
+  var saveLog = document.getElementById('clt_settings_save_log');
+  var notify  = document.getElementById('clt_settings_notify');
+  if (!saveLog || !notify) return;
+
+  saveLog.addEventListener('change', function () {
+    if (!this.checked && notify.checked) {
+      this.checked = true;
+      alert('<%= escape_javascript l(:error_checklists_tree_notify_blocks_save_log_off) %>');
+    }
+  });
+
+  notify.addEventListener('change', function () {
+    if (this.checked && !saveLog.checked) {
+      this.checked = false;
+      alert('<%= escape_javascript l(:error_checklists_tree_save_log_required_for_notify) %>');
+    }
+  });
+})();
+</script>

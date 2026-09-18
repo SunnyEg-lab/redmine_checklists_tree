@@ -103,7 +103,7 @@ class ChecklistsTreeController < ApplicationController
   end
 
   def save_checklist_journal(issue, was_json)
-    return unless RedmineChecklistsTree.save_log? || RedmineChecklistsTree.notify?
+    return unless RedmineChecklistsTree.save_log?
 
     became_json = issue.checklist_trees.reload.to_json
     return if was_json == became_json
@@ -117,10 +117,9 @@ class ChecklistsTreeController < ApplicationController
     )
 
     # journal.save! で Redmine の after_create_commit :send_notification が
-    # 自動的にメール送信するため、明示的な deliver_issue_edit は不要
-    if RedmineChecklistsTree.save_log? || RedmineChecklistsTree.notify?
-      journal.save!
-    end
+    # 自動的にメール送信されるため、notify設定がOFFの場合は journal.notify で明示的に抑止する
+    journal.notify = false unless RedmineChecklistsTree.notify?
+    journal.save!
   rescue => e
     Rails.logger.error "ChecklistTree journal error: #{e.message}"
   end

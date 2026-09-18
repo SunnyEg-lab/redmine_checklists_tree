@@ -21,3 +21,5 @@ en:
   label_checklist_tree_dnd_cancel:      'Cancel'
   label_checklist_tree_dnd_col_parent:  'Parent / Standalone'
   label_checklist_tree_dnd_col_child:   'Child'
+  error_checklists_tree_save_log_required_for_notify: 'Save history must be ON to use email notification'
+  error_checklists_tree_notify_blocks_save_log_off:   'Save history cannot be turned OFF while email notification is enabled'

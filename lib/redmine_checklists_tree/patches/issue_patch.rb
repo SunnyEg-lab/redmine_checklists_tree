@@ -42,6 +42,7 @@ module RedmineChecklistsTree
 
           # Redmineのcreate_journalより先にjournal詳細を追加するためprepend: true
           after_save :add_clt_journal_detail, prepend: true
+          after_save :suppress_clt_journal_notification
           after_save :resolve_clt_tmp_parents
           after_save :save_clt_journal_if_not_persisted
 
@@ -75,6 +76,23 @@ module RedmineChecklistsTree
           )
         rescue => e
           Rails.logger.error "ChecklistTree add_clt_journal_detail error: #{e.message}"
+        end
+
+        # journal.save! で Redmine の after_create_commit :send_notification が
+        # トランザクションcommit時に journal.notify? を評価してメール送信するため、
+        # ここで notify を書き換えれば、create_journal が既に journal.save 済みでも抑止できる。
+        # ただし journal にチェックリスト以外の変更（他の属性変更やコメント）が
+        # 相乗りしている場合は、それらの通知まで抑止してしまうため対象外とする。
+        def suppress_clt_journal_notification
+          journal = instance_variable_get(:@current_journal)
+          return unless journal
+          return if RedmineChecklistsTree.notify?
+          return if journal.details.empty?
+          return unless journal.notes.blank? && journal.details.all? { |d| d.prop_key == 'checklist_tree' }
+
+          journal.notify = false
+        rescue => e
+          Rails.logger.error "ChecklistTree suppress_clt_journal_notification error: #{e.message}"
         end
 
         def save_clt_journal_if_not_persisted
