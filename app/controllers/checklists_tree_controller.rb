@@ -4,10 +4,10 @@ class ChecklistsTreeController < ApplicationController
   before_action :authorize,   except: [:done]
   helper :issues
 
-  accept_api_auth :index, :show, :create, :update, :destroy
+  accept_api_auth :index, :show, :create, :update, :destroy, :done
 
   def index
-    @items = @issue.checklist_trees.order(:position)
+    @items = @issue.checklist_trees.reorder(:position, :id)
     respond_to { |f| f.api }
   end
 
@@ -21,7 +21,7 @@ class ChecklistsTreeController < ApplicationController
     @item.author = User.current
     respond_to do |format|
       format.api do
-        if @item.save
+        if @item.save(context: :api)
           render action: 'show', status: :created, location: checklist_tree_url(@item)
         else
           render_validation_errors(@item)
@@ -34,7 +34,7 @@ class ChecklistsTreeController < ApplicationController
     @item.safe_attributes = item_params
     respond_to do |format|
       format.api do
-        if @item.save
+        if @item.save(context: :api)
           render_api_ok
         else
           render_validation_errors(@item)
@@ -49,19 +49,30 @@ class ChecklistsTreeController < ApplicationController
   end
 
   def done
-    project = @item.issue.project
+    issue   = @item.issue
+    project = issue.project
     unless User.current.allowed_to?(:done_checklists_tree, project) ||
            User.current.allowed_to?(:edit_checklists_tree, project)
-      render_403
+      deny_access
       return
     end
 
-    new_state = params[:is_done] == 'true'
+    new_state = parse_is_done(params[:is_done])
+    if new_state.nil?
+      if api_request?
+        render_api_errors('is_done must be true or false')
+        return
+      end
+      # 画面（JS）からは "true"/"false" しか来ない。それ以外は従来どおり OFF
+      new_state = false
+    end
 
-    issue    = @item.issue
-    was_json = issue.checklist_trees.to_json
+    # 同じチケットへの done を直列にする（親子の連動と履歴の変更前後を正しくするため）。
+    # 履歴の保存も同じトランザクションに入れ、失敗したら項目の変更ごと戻す。
+    issue.with_lock do
+      @item.reload
+      was_json = issue.checklist_trees.reload.to_json
 
-    ChecklistTree.transaction do
       @item.is_done = new_state
       @item.save!
 
@@ -72,13 +83,17 @@ class ChecklistsTreeController < ApplicationController
         # 親の変更 → 全子をカスケード
         @item.cascade_to_children!(new_state) if @item.parent?
       end
-    end
 
-    save_checklist_journal(issue, was_json)
+      save_checklist_journal(issue, was_json)
+    end
 
     respond_to do |format|
       format.js
       format.html { redirect_to issue_path(issue) }
+      format.api do
+        @items = issue.checklist_trees.reload.reorder(:position, :id)
+        render action: 'index'
+      end
     end
   end
 
@@ -86,6 +101,8 @@ class ChecklistsTreeController < ApplicationController
 
   def find_issue
     @issue   = Issue.find(params[:issue_id])
+    raise ::Unauthorized unless @issue.visible?
+
     @project = @issue.project
   rescue ActiveRecord::RecordNotFound
     render_404
@@ -93,15 +110,26 @@ class ChecklistsTreeController < ApplicationController
 
   def find_item
     @item    = ChecklistTree.find(params[:id])
+    raise ::Unauthorized unless @item.issue.visible?
+
     @project = @item.issue.project
   rescue ActiveRecord::RecordNotFound
     render_404
   end
 
   def item_params
-    params.require(:checklist_tree).permit(:subject, :position, :issue_id, :is_done, :parent_id)
+    params.require(:checklist_tree).permit(:subject, :position, :is_done, :parent_id)
   end
 
+  # true/"true"/"1"/1 → true、false/"false"/"0"/0 → false、それ以外 → nil
+  def parse_is_done(value)
+    case value
+    when true, 'true', '1', 1 then true
+    when false, 'false', '0', 0 then false
+    end
+  end
+
+  # done のトランザクションの中で呼ぶ。保存に失敗したら例外を上げてロールバックさせる
   def save_checklist_journal(issue, was_json)
     return unless RedmineChecklistsTree.save_log?
 
@@ -120,7 +148,5 @@ class ChecklistsTreeController < ApplicationController
     # 自動的にメール送信されるため、notify設定がOFFの場合は journal.notify で明示的に抑止する
     journal.notify = false unless RedmineChecklistsTree.notify?
     journal.save!
-  rescue => e
-    Rails.logger.error "ChecklistTree journal error: #{e.message}"
   end
 end

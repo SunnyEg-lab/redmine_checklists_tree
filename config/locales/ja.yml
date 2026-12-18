@@ -23,3 +23,8 @@ ja:
   label_checklist_tree_dnd_col_child:   '子'
   error_checklists_tree_save_log_required_for_notify: メールを送る機能を使用する場合は履歴を残す設定がONでなければいけません
   error_checklists_tree_notify_blocks_save_log_off:   メールを送る機能を使用する場合は本機能をOFFにできません
+  error_checklists_tree_parent_other_issue: 親の項目は同じチケットの項目にしてください
+  error_checklists_tree_parent_not_found:   親の項目が見つかりません
+  error_checklists_tree_parent_self:          自分自身を親の項目にはできません
+  error_checklists_tree_parent_not_top_level: 親の項目には、親を持たない項目を指定してください
+  error_checklists_tree_has_children:         子を持つ項目は、ほかの項目の子にできません

@@ -8,12 +8,16 @@ class ChecklistTree < ApplicationRecord
 
   validates :subject,  presence: true, length: { maximum: 512 }
   validates :position, numericality: { only_integer: true, allow_nil: true }
-
+  validate  :parent_must_belong_to_same_issue
+  validate  :issue_must_not_change
+  # API（ChecklistsTreeController の create・update）だけで見る。編集フォームの DnD では
+  # 子を全部外した親を別の親の下に移す操作を 1 回で保存できるので、常時の validate にはしない
+  validate  :api_parent_must_be_top_level, on: :api
 
   # 新規作成時のtmpキー解決用仮想属性
   attr_accessor :clt_form_key, :clt_parent_tmp_key
 
-  safe_attributes 'subject', 'position', 'issue_id', 'is_done', 'parent_id',
+  safe_attributes 'subject', 'position', 'is_done', 'parent_id',
                   'clt_form_key', 'clt_parent_tmp_key'
 
   def project
@@ -58,5 +62,36 @@ class ChecklistTree < ApplicationRecord
 
     ratio = (leaves.count(&:is_done) * 100) / leaves.count
     issue.update_column(:done_ratio, ratio)
+  end
+
+  private
+
+  # 親は存在し、同じチケットの項目であること
+  def parent_must_belong_to_same_issue
+    return if parent_id.blank?
+
+    if parent.nil?
+      errors.add(:base, ::I18n.t(:error_checklists_tree_parent_not_found))
+    elsif parent.issue_id != issue_id
+      errors.add(:base, ::I18n.t(:error_checklists_tree_parent_other_issue))
+    end
+  end
+
+  # 親子は 2 段まで: 自分自身・親を持つ項目を親にできない。子を持つ項目に親を付けられない
+  def api_parent_must_be_top_level
+    return if parent_id.blank?
+
+    if persisted? && parent_id == id
+      errors.add(:base, ::I18n.t(:error_checklists_tree_parent_self))
+    elsif parent && parent.parent_id.present?
+      errors.add(:base, ::I18n.t(:error_checklists_tree_parent_not_top_level))
+    elsif persisted? && children.exists?
+      errors.add(:base, ::I18n.t(:error_checklists_tree_has_children))
+    end
+  end
+
+  # 保存済みの項目のチケットは変えない
+  def issue_must_not_change
+    errors.add(:issue_id, :invalid) if persisted? && issue_id_changed?
   end
 end

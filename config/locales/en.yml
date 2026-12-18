@@ -23,3 +23,8 @@ en:
   label_checklist_tree_dnd_col_child:   'Child'
   error_checklists_tree_save_log_required_for_notify: 'Save history must be ON to use email notification'
   error_checklists_tree_notify_blocks_save_log_off:   'Save history cannot be turned OFF while email notification is enabled'
+  error_checklists_tree_parent_other_issue: 'Parent item must belong to the same issue'
+  error_checklists_tree_parent_not_found:   'Parent item not found'
+  error_checklists_tree_parent_self:          'An item cannot be its own parent'
+  error_checklists_tree_parent_not_top_level: 'Parent item must be a top-level item'
+  error_checklists_tree_has_children:         'An item with children cannot have a parent'
