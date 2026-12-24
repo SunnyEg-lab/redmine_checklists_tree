@@ -14,7 +14,9 @@ class ChecklistTree < ApplicationRecord
   # 子を全部外した親を別の親の下に移す操作を 1 回で保存できるので、常時の validate にはしない
   validate  :api_parent_must_be_top_level, on: :api
 
-  # 新規作成時のtmpキー解決用仮想属性
+  # 編集フォームのキー（保存しない）。Issue#checklist_trees_attributes= が入れる
+  #   clt_form_key:       未保存の項目の、フォーム上のキー
+  #   clt_parent_tmp_key: 親が未保存のとき、親のキー（tmp_<親の clt_form_key>）
   attr_accessor :clt_form_key, :clt_parent_tmp_key
 
   safe_attributes 'subject', 'position', 'is_done', 'parent_id',
@@ -22,6 +24,16 @@ class ChecklistTree < ApplicationRecord
 
   def project
     issue.project if issue
+  end
+
+  # フォーム上の自分のキー。未保存の項目は id が無いので tmp_ 付きのキーで表す
+  def clt_key
+    new_record? ? "tmp_#{clt_form_key}" : id.to_s
+  end
+
+  # フォーム上の親のキー。親が無ければ nil
+  def clt_parent_key
+    clt_parent_tmp_key.presence || parent_id&.to_s
   end
 
   def parent?

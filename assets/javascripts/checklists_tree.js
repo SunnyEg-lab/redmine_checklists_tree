@@ -68,6 +68,23 @@ var ChecklistTree = (function ($) {
     });
   }
 
+  // ----- 画面で削除した保存済みの項目（_destroy=1）の行 -----
+  // 行ごと消すと削除がサーバへ送られない。グループを消す前に取り出し、隠したグループに入れて残す
+  function _isDestroyed($row) {
+    return $row.find('.clt-destroy-flag').val() === '1';
+  }
+
+  function _detachDestroyedRows($scope) {
+    return $scope.find('.clt-item-row.existing').filter(function () {
+      return _isDestroyed($(this));
+    }).detach();
+  }
+
+  function _appendDestroyedRows($root, $rows) {
+    if (!$rows.length) return;
+    $root.find('#clt_new_item').before($('<div class="clt-group" style="display:none"></div>').append($rows));
+  }
+
   // ----- 削除 -----
   function _bindRemove($root) {
     $root.on('click', '.clt-remove-btn', function (e) {
@@ -97,6 +114,7 @@ var ChecklistTree = (function ($) {
             _syncPositionFields($root);
           });
         } else {
+          _appendDestroyedRows($root, _detachDestroyedRows($group));
           $group.fadeOut(150, function () {
             $(this).remove();
             _syncPositionFields($root);
@@ -349,6 +367,7 @@ var ChecklistTree = (function ($) {
       var items = [];
       $root.find('.clt-item-row.existing').each(function () {
         var $row = $(this);
+        if (_isDestroyed($row)) return;   // 画面で削除した項目は並べ替えに出さない
         var key  = $row.find('.clt-id').val() || $row.attr('data-tmp-key') || ('tmp_' + items.length);
         items.push({
           key:       String(key),
@@ -501,6 +520,8 @@ var ChecklistTree = (function ($) {
         item.$formItem.removeClass('clt-child');
       });
 
+      var $destroyed = _detachDestroyedRows($root);
+
       // 既存グループを全削除してから再構築
       $root.find('.clt-group').remove();
 
@@ -509,7 +530,8 @@ var ChecklistTree = (function ($) {
         var children = _items.filter(function (i) { return i.parentId === parent.key; });
         var groupId  = parent.$formItem.find('.clt-id').val() || parent.$formItem.attr('data-tmp-key');
 
-        var $group = $('<div class="clt-group" data-group-id="' + groupId + '"></div>');
+        // groupId はフォームのキーを含むので、HTML の文字列に連結しない
+        var $group = $('<div class="clt-group"></div>').attr('data-group-id', groupId);
         $group.append(parent.$formItem);
 
         var $wrap = $('<div class="clt-children-wrap"></div>');
@@ -519,15 +541,18 @@ var ChecklistTree = (function ($) {
         });
 
         var $childInput = $(
-          '<div class="clt-child-input-row" data-parent-id="' + groupId + '">' +
+          '<div class="clt-child-input-row">' +
             '<input type="text" class="clt-child-edit-box" placeholder="' + clt_i18n.add_child + '" />' +
             '<button type="button" class="clt-add-child-btn">' + _addIconHtml + '</button>' +
           '</div>'
-        );
+        ).attr('data-parent-id', groupId);
         $wrap.append($childInput);
         $group.append($wrap);
         $newItem.before($group);
+        _updateDeleteBtnState($group);
       });
+
+      _appendDestroyedRows($root, $destroyed);
 
       _syncPositionFields($root);
     }

@@ -13,22 +13,26 @@
             ⇅ <%= l(:label_checklist_tree_reorder_btn) %>
           </button>
         </div>
-        <% parents    = @issue.checklist_trees.select { |i| i.parent_id.nil? }.sort_by(&:position) %>
-        <% children_h = @issue.checklist_trees.select { |i| i.parent_id.present? }.group_by(&:parent_id) %>
+        <%# 未保存の項目（id なし）も描き直せるよう、親子は id でなくフォームのキーで組み立てる %>
+        <% by_order   = ->(i) { [i.position.to_i, i.id.to_i] } %>
+        <%# 画面で削除した項目は、親子の組み立てに入れない（親が別の親の下へ移っていると描かれず、削除が失われる） %>
+        <% doomed, items = @issue.checklist_trees.partition(&:marked_for_destruction?) %>
+        <% parents    = items.select { |i| i.clt_parent_key.nil? }.sort_by(&by_order) %>
+        <% children_h = items.select { |i| i.clt_parent_key }.group_by(&:clt_parent_key) %>
 
         <% parents.each do |item| %>
-          <% kids = (children_h[item.id] || []).sort_by(&:position) %>
-          <div class="clt-group" data-group-id="<%= item.id %>">
+          <% kids = (children_h[item.clt_key] || []).sort_by(&by_order) %>
+          <div class="clt-group" data-group-id="<%= item.clt_key %>">
             <%= render partial: 'checklist_tree_item_field',
-                       locals: { f: f, item: item, idx: item.id,
+                       locals: { f: f, item: item, idx: item.id || item.clt_form_key,
                                  is_child: false, has_children: kids.any? } %>
             <div class="clt-children-wrap">
               <% kids.each do |child| %>
                 <%= render partial: 'checklist_tree_item_field',
-                           locals: { f: f, item: child, idx: child.id,
+                           locals: { f: f, item: child, idx: child.id || child.clt_form_key,
                                      is_child: true, has_children: false } %>
               <% end %>
-              <div class="clt-child-input-row" data-parent-id="<%= item.id %>">
+              <div class="clt-child-input-row" data-parent-id="<%= item.clt_key %>">
                 <%= text_field_tag '', '', class: 'clt-child-edit-box',
                       placeholder: l(:label_checklist_tree_add_child) %>
                 <button type="button" class="clt-add-child-btn"><%= sprite_icon('add') %></button>
@@ -37,6 +41,16 @@
           </div>
         <% end %>
 
+        <%# 画面で削除した項目。隠したまま _destroy=1 で送り、保存で削除されるようにする %>
+        <% if doomed.any? %>
+          <div class="clt-group" style="display:none">
+            <% doomed.each do |item| %>
+              <%= render partial: 'checklist_tree_item_field',
+                         locals: { f: f, item: item, idx: item.id || item.clt_form_key,
+                                   is_child: item.clt_parent_key.present?, has_children: false } %>
+            <% end %>
+          </div>
+        <% end %>
         <%# 親（単独）追加入力欄 %>
         <div class="clt-parent-input-row" id="clt_new_item">
           <%= text_field_tag 'clt_new_subject', '',

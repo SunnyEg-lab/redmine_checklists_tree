@@ -1,5 +1,11 @@
 // チェックされたアイテム自身を更新（直接IDで指定して子要素と混同しない）
 (function() {
+  // 同じ画面に隠れている編集フォームにも反映する。古い値のまま送られて、チェックが戻るのを防ぐ
+  function syncForm(id, done) {
+    $('#clt_done_' + id).prop('checked', done);
+    $('#clt_field_' + id).children('.clt-subject').toggleClass('is-done', done);
+  }
+
   var itemId   = <%= @item.id %>;
   var isDone   = <%= @item.is_done %>;
   var $item    = $('#clt_item_' + itemId);
@@ -8,6 +14,7 @@
   $item.toggleClass('is-done', isDone);
   $checkbox.prop('checked', isDone);
   $item.children('.clt-subject').toggleClass('is-done', isDone);
+  syncForm(itemId, isDone);
 
 <% if @item.child? && @item.parent %>
   // 子の変更 → 親の状態を同期
@@ -17,6 +24,7 @@
   $parent.toggleClass('is-done', parentDone);
   $('#clt-checkbox-' + parentId).prop('checked', parentDone);
   $parent.children('.clt-subject').toggleClass('is-done', parentDone);
+  syncForm(parentId, parentDone);
 <% end %>
 
 <% if !@item.child? && @item.parent? %>
@@ -29,6 +37,7 @@
     $child.toggleClass('is-done', childDone);
     $('#clt-checkbox-' + childId).prop('checked', childDone);
     $child.children('.clt-subject').toggleClass('is-done', childDone);
+    syncForm(childId, childDone);
   })();
   <% end %>
 <% end %>
